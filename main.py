@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from config import settings
 
+
 class UTF8JSONResponse(JSONResponse):
     media_type = "application/json; charset=utf-8"
 
