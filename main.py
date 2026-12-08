@@ -11,6 +11,7 @@ from config import settings
 class UTF8JSONResponse(JSONResponse):
     media_type = "application/json; charset=utf-8"
 
+
 def connect():
     return psycopg.connect(settings.database_url)
 
@@ -21,6 +22,9 @@ async def lifespan(app: FastAPI):
         conn.execute(
             "CREATE TABLE IF NOT EXISTS messages ("
             "id SERIAL PRIMARY KEY, author TEXT, text TEXT)"
+        )
+        conn.execute(
+            "ALTER TABLE messages ADD COLUMN IF NOT EXISTS topic TEXT"
         )
     yield
 
@@ -34,6 +38,7 @@ app = FastAPI(
 class Message(BaseModel):
     author: str
     text: str
+    topic: str | None = None
 
 
 @app.get("/")
@@ -50,16 +55,19 @@ def health():
 def list_messages():
     with connect() as conn:
         rows = conn.execute(
-            "SELECT author, text FROM messages ORDER BY id DESC"
+            "SELECT author, text, topic FROM messages ORDER BY id DESC"
         ).fetchall()
-    return [{"author": author, "text": text} for author, text in rows]
+    return [
+        {"author": author, "text": text, "topic": topic}
+        for author, text, topic in rows
+    ]
 
 
 @app.post("/messages")
 def add_message(message: Message):
     with connect() as conn:
         conn.execute(
-            "INSERT INTO messages (author, text) VALUES (%s, %s)",
-            (message.author, message.text),
+            "INSERT INTO messages (author, text, topic) VALUES (%s, %s, %s)",
+            (message.author, message.text, message.topic),
         )
     return {"ok": True}
